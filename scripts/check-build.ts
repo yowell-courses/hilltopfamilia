@@ -13,8 +13,8 @@
  *     examples beside its page (examples/<app>.json for llms/<app>.txt).
  *   - the type: every font a built stylesheet names, and every font a page preloads, is a file of the build, with
  *     IBM's licence beside them (fonts/LICENSE.txt), so no page asks for a face that is not there.
- *   - what a crawler gets (scripts/seo.ts): the sitemap of every page, named in robots.txt; each page's JSON-LD;
- *     each page's first text.
+ *   - what a crawler gets (scripts/seo.ts): strict X-Robots-Tag and meta noindex across every page, no sitemap.xml,
+ *     no JSON-LD, no /llms.txt <link> beacon, Posture A robots.txt, and each page's first text.
  *
  *   node scripts/check-build.ts      the build in dist/, checked; a line per problem, and exit 1
  */
@@ -22,6 +22,7 @@ import { existsSync, readFileSync, readdirSync, type Dirent } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isVersion } from '../src/kit/core/version.ts';
+import { ROBOTS_TAG } from '../tinier/cards.ts';
 import { headersFor, inlineScripts, metaPolicy, pageMetaPolicy, pagePath, scriptHash } from './headers.ts';
 
 /** Every file of the build, relative to dist with forward slashes. */
@@ -65,6 +66,8 @@ export function checkBuild(dist: string, scripts: string[] = []): string[] {
         problems.push('version.json’s script hashes are not the policy’s');
     }
     const pages = built.filter((b) => b.endsWith('.html')).map((f) => ({ f, page: readFileSync(at(f), 'utf8') }));
+    if (headersFor(headers, '/')['X-Robots-Tag'] !== ROBOTS_TAG) problems.push(`_headers does not set X-Robots-Tag: ${ROBOTS_TAG} on /`);
+    for (const { f } of pages) if (headersFor(headers, pagePath(f))['X-Robots-Tag'] !== ROBOTS_TAG) problems.push(`_headers does not set X-Robots-Tag: ${ROBOTS_TAG} on ${pagePath(f)}`);
     for (const { f, page } of pages) for (const code of inlineScripts(page)) if (!allowed(scriptHash(code))) problems.push(`${f} has an inline script the policy does not allow`);
     // A build for a host that sends no headers (the mirror: scripts/mirror.ts) has each page's policy in a <meta>: every
     // page, each the one _headers gives its path less what a <meta> cannot carry.
@@ -109,6 +112,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (problems.length) process.exit(1);
   const inline = inlineScripts(readFileSync(resolve(dist, 'index.html'), 'utf8')).length;
   console.log(
-    `  ✓ the policy's script hashes (${pageScripts().length} page scripts, ${inline} inline in the pages) and version.json agree with the build; the sitemap, the structured data and the pages' first text are complete`,
+    `  ✓ the policy's script hashes (${pageScripts().length} page scripts, ${inline} inline in the pages) and version.json agree with the build; X-Robots-Tag, meta noindex, robots.txt and the pages' first text are complete`,
   );
 }

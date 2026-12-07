@@ -13,9 +13,9 @@
  *   GET    /           what this is
  *   GET    /robots.txt every fetcher let in
  *
- * Nothing it answers is indexed: every response says `X-Robots-Tag: noindex` (the landing page says it in its
- * <meta> too). Its robots.txt allows everything, and never disallows: the link-card fetchers of X and Facebook
- * honor robots.txt and must still read a shared link's preview (Paul, 2026-10-11).
+ * Nothing it answers is indexed: every response says `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex`
+ * (the landing page says it in its <meta> too). Its robots.txt allows everything, and never disallows: the link-card
+ * fetchers of WhatsApp, X and Facebook honor robots.txt and must still read a shared link's preview (Paul, 2026-10-11).
  *
  * Every other method or path answers 404, as an unknown link does. The API's only answers are 201, 200, 400,
  * 404, 429 and 503.
@@ -30,7 +30,7 @@
  * in D1, worker.ts runs it on Cloudflare; the tests give it Maps, and d1.ts node's SQLite.
  */
 import { braked, type Counter } from './brake.ts';
-import { cardId, newId, noEdge, withCard, type CardStore, type Edge } from './cards.ts';
+import { cardId, newId, noEdge, ROBOTS_TAG, withCard, type CardStore, type Edge } from './cards.ts';
 
 export interface Link {
   c: string;
@@ -113,7 +113,7 @@ async function body(req: Request): Promise<Record<string, unknown> | null> {
 const cipher = (c: unknown, iv: unknown): c is string => typeof c === 'string' && typeof iv === 'string' && B64.test(c) && B64.test(iv) && c.length <= MAX_BYTES && iv.length <= 32;
 
 /** What the shortener's robots.txt says: come in, every fetcher; the pages keep themselves out of the index by their header. */
-const ROBOTS = `# Every page and answer here says "X-Robots-Tag: noindex": a short link is a person's, and no search engine's.
+const ROBOTS = `# Every page and answer here says "X-Robots-Tag: ${ROBOTS_TAG}": a short link is a person's, and no search engine's.
 # Nothing is disallowed, so a site that draws a shared link's preview may still read it.
 User-agent: *
 Allow: /
@@ -122,12 +122,14 @@ Allow: /
 /**
  * Answer one request. `key` is the brake's secret (BRAKE_KEY). `page` is the landing page with "{{id}}" where the id
  * goes, "{{site}}" where the site does and "{{sites}}" where every site `site` names does (SITE). `edge` keeps a landing page with a card (caches.default on Cloudflare).
- * Every answer is marked noindex.
+ * Every answer is marked with X-Robots-Tag.
  */
 export async function handle(req: Request, store: Store, key: string, page: string, now = Date.now(), site = SITE, edge: Edge = noEdge): Promise<Response> {
   const res = await answer(req, store, key, page, now, site, edge);
-  res.headers.set('x-robots-tag', 'noindex');
-  return res;
+  if (res.headers.get('x-robots-tag') === ROBOTS_TAG) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('x-robots-tag', ROBOTS_TAG);
+  return out;
 }
 
 async function answer(req: Request, store: Store, key: string, page: string, now: number, sites: string, edge: Edge): Promise<Response> {

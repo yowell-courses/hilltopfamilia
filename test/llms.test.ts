@@ -125,11 +125,11 @@ test('example names a shape it does not know, with the ones it does; tryDraft gi
   expect(t.json.head.theme).toBe('boardroom');
 });
 
-test('the home page points a fetcher to /llms.txt, and the site serves it as text', () => {
+test('the home page carries no /llms.txt <link> beacon, and the site serves /llms.txt as noindex plain text', () => {
   const html = file('index.html');
-  expect(html).toContain('<link rel="alternate" type="text/plain" href="/llms.txt" title="For agents" />');
-  expect(html).toMatch(/<noscript>[\s\S]*Agents: %VITE_SITE_URL%llms\.txt says how to make a document as a link; a document goes inside another as a fence named by its app\.[\s\S]*<\/noscript>/);
+  expect(html).not.toContain('href="/llms.txt"');
   const headers = file('public/_headers');
+  expect(headers).toMatch(/\/\*\n(?: {2}.*\n)*? {2}X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex\n/);
   expect(headers).toMatch(/\/llms\.txt\n(?: {2}.*\n)*? {2}Content-Type: text\/plain; charset=utf-8\n/);
   expect(headers).toMatch(/\/llms\.txt\n(?: {2}.*\n)*? {2}Cache-Control: public, max-age=300\n/);
 });

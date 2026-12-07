@@ -12,6 +12,9 @@
  * here, so a model's slip cannot break a document.
  */
 
+import { brakeHash, DAY_MS, dayOf, type Counter } from '../tinier/brake.ts';
+import { ROBOTS_TAG } from '../tinier/cards.ts';
+
 export type Kind = 'script' | 'resources';
 export type Format = 'problema' | 'faq' | 'evento';
 
@@ -29,6 +32,8 @@ export interface Draft {
 }
 
 export const MAX_ARTICLE = 12000;
+export const DRAFT_IP_DAILY = 25;
+export const DRAFT_GLOBAL_DAILY = 60;
 export const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 
 const FORMATS: Record<Format, { name: string; blocks: [string, string][] }> = {
@@ -150,12 +155,14 @@ export interface Ai {
   ): Promise<{ response?: string }>;
 }
 
-const json = (body: unknown, status = 200) =>
+const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
   new Response(JSON.stringify(body), {
     status,
     headers: {
       'content-type': 'application/json; charset=utf-8',
       'cache-control': 'no-store',
+      'x-robots-tag': ROBOTS_TAG,
+      ...extraHeaders,
     },
   });
 
@@ -168,6 +175,10 @@ export interface Models {
   geminiKey?: string;
   model?: string;
   fetch?: typeof fetch;
+  /** Daily D1 counter (tinier/brake.ts) to enforce per-address and global daily draft caps. */
+  counter?: Counter;
+  brakeKey?: string;
+  now?: number;
 }
 
 async function gemini(key: string, system: string, user: string, call: typeof fetch): Promise<string> {
@@ -222,29 +233,37 @@ export function extractArticle(raw: string): string {
   return pageTitle && !body.startsWith(pageTitle) ? `${pageTitle}\n\n${body}` : body;
 }
 
-/** Validate that a story URL is a public http(s) address and not a local/private network target. */
+const STORY_HOSTS = new Set(['hilltopviewsonline.com', 'www.hilltopviewsonline.com']);
+
+/** Validate that a story URL belongs strictly to hilltopviewsonline.com and normalize to https://www.hilltopviewsonline.com. */
 export function validStoryUrl(raw: string): URL | null {
   try {
     const u = new URL(raw.trim());
     if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
-    const h = u.hostname.toLowerCase();
-    if (
-      h === 'localhost' ||
-      h === '0.0.0.0' ||
-      h === '[::1]' ||
-      h.endsWith('.local') ||
-      h.endsWith('.internal') ||
-      !h.includes('.') ||
-      /^(?:127\.|10\.|192\.168\.|169\.254\.|172\.(?:1[6-9]|2\d|3[01])\.)/.test(h)
-    )
-      return null;
+    if (u.username || u.password || u.port) return null;
+    if (!STORY_HOSTS.has(u.hostname.toLowerCase())) return null;
+    u.protocol = 'https:';
+    u.hostname = 'www.hilltopviewsonline.com';
     return u;
   } catch {
     return null;
   }
 }
 
-export async function handleDraft(req: Request, { ai, geminiKey, model = MODEL, fetch: call = fetch }: Models): Promise<Response> {
+async function draftBraked(counter: Counter, key: string, req: Request, now: number): Promise<Response | null> {
+  const day = dayOf(now);
+  const wait = String(Math.ceil(((day + 1) * DAY_MS - now) / 1000));
+  const ip = req.headers.get('cf-connecting-ip') ?? '';
+  if ((await counter.count(await brakeHash(key, day, `draft:ip:${ip}`), day)) > DRAFT_IP_DAILY) {
+    return json({ error: `Daily AI draft limit reached for this network (${DRAFT_IP_DAILY}/day). Use a blank template above or try tomorrow.` }, 429, { 'retry-after': wait });
+  }
+  if ((await counter.count(await brakeHash(key, day, 'draft:global'), day)) > DRAFT_GLOBAL_DAILY) {
+    return json({ error: 'Daily newsroom AI draft quota reached. Please use a blank 4-block template above or try tomorrow.' }, 429, { 'retry-after': wait });
+  }
+  return null;
+}
+
+export async function handleDraft(req: Request, { ai, geminiKey, model = MODEL, fetch: call = fetch, counter, brakeKey: key, now = Date.now() }: Models): Promise<Response> {
   const url = new URL(req.url);
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const origin = req.headers.get('origin');
@@ -262,10 +281,24 @@ export async function handleDraft(req: Request, { ai, geminiKey, model = MODEL, 
   const rawUrl = typeof body.url === 'string' ? body.url.trim() : '';
   const notes = typeof body.article === 'string' ? body.article.trim() : '';
   if (notes.length > MAX_ARTICLE) return json({ error: `The article is too long (maximum ${MAX_ARTICLE} characters).` }, 413);
+  const target = rawUrl ? validStoryUrl(rawUrl) : null;
+  if (rawUrl && !target) {
+    return json(
+      {
+        error: 'Story URLs must be from hilltopviewsonline.com (https://www.hilltopviewsonline.com/…). For unpublished notes, clear the URL field and paste your text below.',
+      },
+      400,
+    );
+  }
+  if (!target && notes.length < 80) {
+    return json({ error: 'Please paste the full article (at least a few sentences).' }, 400);
+  }
+  if (counter && key) {
+    const limited = await draftBraked(counter, key, req, now);
+    if (limited) return limited;
+  }
   let fetched = '';
-  if (rawUrl) {
-    const target = validStoryUrl(rawUrl);
-    if (!target) return json({ error: 'Please enter a valid public Story URL (https://…).' }, 400);
+  if (target) {
     const headers: Record<string, string> = {
       accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
       'accept-language': 'en-US,en;q=0.9',

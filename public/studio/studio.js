@@ -89,11 +89,28 @@ const say = (text, error = false) => {
 const urlEl = document.getElementById('url');
 const articleEl = document.getElementById('article');
 
-/** Fetch public story content directly in the browser (avoids datacenter IP blocks on campus sites). */
-async function fetchStoryFromUrl(rawUrl) {
+const STORY_HOSTS = new Set(['hilltopviewsonline.com', 'www.hilltopviewsonline.com']);
+const URL_LOCK_MSG = 'Story URLs must be from hilltopviewsonline.com (or clear the URL field and paste your reporting notes below).';
+
+function validStoryUrl(rawUrl) {
   try {
     const u = new URL(rawUrl.trim());
-    if (u.hostname === 'hilltopviewsonline.com') u.hostname = 'www.hilltopviewsonline.com';
+    if (u.protocol !== 'http:' && u.protocol !== 'https:') return null;
+    if (u.username || u.password || u.port) return null;
+    if (!STORY_HOSTS.has(u.hostname.toLowerCase())) return null;
+    u.protocol = 'https:';
+    u.hostname = 'www.hilltopviewsonline.com';
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+/** Fetch public Hilltop Views story content directly in the browser (avoids datacenter IP blocks on campus sites). */
+async function fetchStoryFromUrl(rawUrl) {
+  try {
+    const u = validStoryUrl(rawUrl);
+    if (!u) return null;
     const segments = u.pathname.split('/').filter(Boolean);
     const slug = segments.at(-1);
     const idMatch = segments.find((s) => /^\d{4,8}$/.test(s));
@@ -131,7 +148,11 @@ async function fetchStoryFromUrl(rawUrl) {
 let fetchingUrl = false;
 async function tryAutoFetchUrl() {
   const url = urlEl?.value.trim();
-  if (!url || !/^https?:\/\/\S+$/i.test(url) || fetchingUrl) return;
+  if (!url || fetchingUrl) return;
+  if (!validStoryUrl(url)) {
+    say(URL_LOCK_MSG, true);
+    return;
+  }
   if (articleEl && !articleEl.value.trim()) {
     fetchingUrl = true;
     say('Reading story from URL…');
@@ -153,8 +174,8 @@ for (const button of document.querySelectorAll('[data-draft]')) {
   button.addEventListener('click', async () => {
     const urlInput = urlEl?.value.trim() ?? '';
     let article = articleEl?.value.trim() ?? '';
-    if (urlInput && !/^https?:\/\/\S+$/i.test(urlInput)) {
-      return say('Please enter a valid Story URL starting with https:// (or clear the URL field and paste your text below).', true);
+    if (urlInput && !validStoryUrl(urlInput)) {
+      return say(URL_LOCK_MSG, true);
     }
     if (!urlInput && article.length < 80) {
       return say('Please enter a Story URL or paste your full article or reporting notes first (at least a few sentences).', true);

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { checkBuild } from '../scripts/check-build.ts';
 import { inlineScripts, scriptHash } from '../scripts/headers.ts';
+import { ROBOTS_TAG } from '../tinier/cards.ts';
 
 const SCRIPT = 'document.title="cart"';
 const hash = (code: string) => `'sha256-${createHash('sha256').update(code).digest('base64')}'`;
@@ -28,7 +29,7 @@ function build(opts: { inline?: string; scripts?: string[] } = {}) {
   put('version.json', JSON.stringify({ commit: 'a'.repeat(40), tag: '', built: '2026-10-10T00:00:00Z', csp: { scripts: hashes.map((h) => h.slice(1, -1)) } }));
   put(
     '_headers',
-    `/*\n  Content-Security-Policy: default-src 'self'; script-src 'self' ${hashes.join(' ')}; object-src 'none'\n/embed/\n  Content-Security-Policy: script-src 'self' ${hashes.join(' ')}; frame-ancestors *\n`,
+    `/*\n  X-Robots-Tag: ${ROBOTS_TAG}\n  Content-Security-Policy: default-src 'self'; script-src 'self' ${hashes.join(' ')}; object-src 'none'\n/embed/\n  Content-Security-Policy: script-src 'self' ${hashes.join(' ')}; frame-ancestors *\n`,
   );
 }
 
@@ -46,12 +47,15 @@ test('no build at all is said so', () => {
   expect(checkBuild(join(dist, 'nothing'))).toEqual([`No build in ${join(dist, 'nothing')}: run npm run build`]);
 });
 
-test('the policy: the placeholder left, a page script or an inline script without its hash', () => {
+test('the policy: the placeholder left, a page script or an inline script without its hash, or X-Robots-Tag left off', () => {
   build();
-  writeFileSync(join(dist, '_headers'), "/*\n  Content-Security-Policy: script-src 'self' {{scripts}};\n");
+  writeFileSync(join(dist, '_headers'), `/*\n  X-Robots-Tag: ${ROBOTS_TAG}\n  Content-Security-Policy: script-src 'self' {{scripts}};\n`);
   const problems = checkBuild(dist, [SCRIPT]);
   expect(problems[0]).toBe('_headers still has {{scripts}}: the hashes were not written');
   expect(problems[1]).toMatch(/^a page script is not in the policy: document\.title="cart"/);
+  build();
+  writeFileSync(join(dist, '_headers'), `/*\n  Content-Security-Policy: script-src 'self' ${hash(SCRIPT)};\n`);
+  expect(checkBuild(dist, [SCRIPT])).toContain(`_headers does not set X-Robots-Tag: ${ROBOTS_TAG} on /`);
   build({ inline: 'alert(1)' });
   expect(checkBuild(dist, [SCRIPT])).toEqual(['index.html has an inline script the policy does not allow']);
   build({ inline: SCRIPT });

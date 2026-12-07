@@ -15,7 +15,7 @@
  * No logic of its own beyond the routing: the cards are tinier/cards.ts, the brake tinier/brake.ts, the rows
  * tinier/d1.ts, so the tests run all of it under node with a store in Maps (test/cards.test.ts).
  */
-import { cardId, cardPage, cardPng, postCard, withCard, type CardStore, type Edge } from '../tinier/cards.ts';
+import { cardId, cardPage, cardPng, postCard, ROBOTS_TAG, withCard, type CardStore, type Edge } from '../tinier/cards.ts';
 
 export interface Site {
   /** The built files (the ASSETS binding). */
@@ -33,8 +33,16 @@ const none = () =>
     headers: {
       'content-type': 'text/plain; charset=utf-8',
       'cache-control': 'no-store',
+      'x-robots-tag': ROBOTS_TAG,
     },
   });
+
+const withRobots = (res: Response): Response => {
+  if (res.headers.get('x-robots-tag') === ROBOTS_TAG) return res;
+  const out = new Response(res.body, res);
+  out.headers.set('x-robots-tag', ROBOTS_TAG);
+  return out;
+};
 
 export async function handleSite(req: Request, { assets, store, key, edge, now }: Site): Promise<Response> {
   const url = new URL(req.url);
@@ -47,5 +55,6 @@ export async function handleSite(req: Request, { assets, store, key, edge, now }
   if (shared && req.method === 'GET')
     return cardPage(req, shared, store, edge, now, `${url.origin}/card/${shared}.png`, (app) => assets.fetch(new Request(`${url.origin}/${app}/`, req)), `${url.origin}/`);
   const card = req.method === 'GET' ? cardId(url.searchParams.get('c')) : null;
-  return card ? withCard(req, card, store, edge, now, `${url.origin}/card/${card}.png`, () => assets.fetch(req)) : assets.fetch(req);
+  const res = card ? await withCard(req, card, store, edge, now, `${url.origin}/card/${card}.png`, () => assets.fetch(req)) : await assets.fetch(req);
+  return withRobots(res);
 }

@@ -24,7 +24,7 @@
   },
   // The optional drafting assistant of /studio (site/draft.ts): Workers AI, no key to keep. Nothing is stored.
   "ai": { "binding": "AI" },
-  // /api/draft: ten drafts a minute from one address (counted at the edge, nothing stored).
+  // /api/draft: ten drafts a minute from one address at the edge, plus D1 daily caps (25/day per address, 60/day global; site/draft.ts).
   "ratelimits": [{ "name": "DRAFT_LIMIT", "namespace_id": "1001", "simple": { "limit": 10, "period": 60 } }],
   // The cards are kept in the shortener's database (tinier/wrangler.jsonc, tinier/migrations/), whose sweep forgets them.
   "d1_databases": [

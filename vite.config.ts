@@ -19,7 +19,7 @@ const fromSource = <T>(path: string): Promise<T> => import(pathToFileURL(resolve
 
 /**
  * After the build: the pages (scripts/seo.ts: a page per app with its name and line in its tags and its first text,
- * the embed page, the JSON-LD on each, the sitemap and robots.txt's line naming it); the Content-Security-Policy's
+ * and the embed page, all marked strict noindex with no sitemap or JSON-LD); the Content-Security-Policy's
  * script hashes (the apps' page scripts and the theme script in the page) and hosts written into _headers
  * (public/_headers has the placeholders, scripts/headers.ts fills them); the service worker's list of files and its
  * cache's name, written into dist/sw.js (scripts/sw-manifest.ts); for a host other than Cloudflare's, the manifest's id
@@ -37,7 +37,7 @@ function afterBuild(host: ReturnType<typeof hostOf>): Plugin {
       const { pageScripts } = await fromSource<{ pageScripts(): string[] }>('src/kit/draw/page.ts');
       const dist = resolve(import.meta.dirname, 'dist');
       const facts = gitFacts(import.meta.dirname);
-      writePages(dist, { site: host.site, apps: await listed(apps()), built: facts.built });
+      writePages(dist, { site: host.site, apps: await listed(apps()) });
       // The policy's script hashes: the apps' page scripts and the built pages' own inline scripts (the theme script in
       // the shell, the same on every page), read as scripts/check-build.ts reads them (scripts/headers.ts).
       const inline = inlineScripts(readFileSync(resolve(dist, 'index.html'), 'utf8'));

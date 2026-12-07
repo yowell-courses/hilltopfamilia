@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { D1Store } from '../tinier/d1.ts';
 import { MIGRATIONS, migrate, sqlite } from '../selfhost/sqlite.ts';
 import { brakeHash, brakeKey, DAILY, dayOf } from '../tinier/brake.ts';
-import { newId } from '../tinier/cards.ts';
+import { newId, ROBOTS_TAG } from '../tinier/cards.ts';
 import { handle, MAX_BYTES, sitesOf, TTLS } from '../tinier/tinier.ts';
 import { MemStore } from './memstore.ts';
 import { EXPIRIES, SHORT_MAX } from '../src/kit/share/short.ts';
@@ -346,7 +346,7 @@ test('tinier: no page or answer of the shortener is indexed (X-Robots-Tag), and 
   const { id } = (await made.json()) as { id: string };
   const asked = [made, ...(await Promise.all(['/', `/${id}`, '/zzzzzzz', `/api/${id}`, '/api/zzzzzzz', '/nothing/here'].map((p) => handle(req('GET', p), store, KEY, PAGE, NOW))))];
   asked.push(await handle(req('OPTIONS', '/api'), store, KEY, PAGE, NOW));
-  for (const res of asked) expect(res.headers.get('x-robots-tag'), `${res.status} ${res.url}`).toBe('noindex');
+  for (const res of asked) expect(res.headers.get('x-robots-tag'), `${res.status} ${res.url}`).toBe(ROBOTS_TAG);
   const robots = await handle(req('GET', '/robots.txt'), store, KEY, PAGE, NOW);
   expect(robots.status).toBe(200);
   expect(robots.headers.get('content-type')).toBe('text/plain; charset=utf-8');

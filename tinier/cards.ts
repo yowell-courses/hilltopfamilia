@@ -48,6 +48,7 @@ export const CARD_H = 630;
 export const CARD_PNG_MAX = 400 * 1024;
 export const CARD_TITLE_MAX = 120;
 export const CARD_TEXT_MAX = 300;
+export const ROBOTS_TAG = 'noindex, nofollow, noarchive, nosnippet, noimageindex';
 
 /** 32 letters and digits that are hard to misread: no l, 1, o or 0. A short link's id has the same shape. */
 const ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
@@ -55,7 +56,8 @@ export const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(7)),
 /** A card's id from `?c=`, or null when it is not one. */
 export const cardId = (s: string | null | undefined): string | null => (s && /^[a-z0-9]{7}$/.test(s) ? s : null);
 
-const said = (error: string, status: number) => new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+const said = (error: string, status: number) =>
+  new Response(JSON.stringify({ error }), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': ROBOTS_TAG } });
 
 /** The PNG's own width and height (its IHDR), or null when the bytes are not a PNG. */
 function pngSize(png: Uint8Array): { w: number; h: number } | null {
@@ -106,7 +108,8 @@ export async function postCard(req: Request, store: CardStore, key: string, now:
   const exp = now + CARD_TTL;
   for (let tries = 0; tries < 5; tries++) {
     const id = newId();
-    if (await store.putCard(id, { ...card, exp })) return new Response(JSON.stringify({ id, exp }), { status: 201, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+    if (await store.putCard(id, { ...card, exp }))
+      return new Response(JSON.stringify({ id, exp }), { status: 201, headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'x-robots-tag': ROBOTS_TAG } });
   }
   return said('Could not keep the card; try again.', 503);
 }
@@ -120,11 +123,13 @@ export async function cardPng(req: Request, id: string, store: CardStore, edge: 
   if (hit) {
     const res = new Response(hit.body, hit);
     res.headers.set('cache-control', IMMUTABLE);
+    res.headers.set('x-robots-tag', ROBOTS_TAG);
     return res;
   }
   const row = await store.cardPng(id);
-  if (!row || row.exp < now) return new Response('No such card, or it has expired.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' } });
-  const headers = { 'content-type': 'image/png', 'x-content-type-options': 'nosniff' };
+  if (!row || row.exp < now)
+    return new Response('No such card, or it has expired.', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', 'x-robots-tag': ROBOTS_TAG } });
+  const headers = { 'content-type': 'image/png', 'x-content-type-options': 'nosniff', 'x-robots-tag': ROBOTS_TAG };
   await edge.put(key, new Response(row.png.slice(), { headers: { ...headers, 'cache-control': `public, max-age=${Math.max(0, Math.floor((row.exp - now) / 1000))}` } }));
   return new Response(row.png.slice(), { headers: { ...headers, 'cache-control': IMMUTABLE } });
 }
@@ -192,9 +197,10 @@ export async function cardPage(req: Request, id: string, store: CardStore, edge:
   const hit = await edge.match(key);
   if (hit) return hit;
   const card = await store.card(id);
-  if (!card || card.exp < now) return Response.redirect(home, 302);
+  const redirect = () => new Response(null, { status: 302, headers: { location: home, 'x-robots-tag': ROBOTS_TAG } });
+  if (!card || card.exp < now) return redirect();
   const res = await pageOf(card.app);
-  if (res.status !== 200 || !(res.headers.get('content-type') ?? '').startsWith('text/html')) return Response.redirect(home, 302);
+  if (res.status !== 200 || !(res.headers.get('content-type') ?? '').startsWith('text/html')) return redirect();
   return taggedPage(key, res, card, image, edge);
 }
 
@@ -206,6 +212,7 @@ export async function cardPage(req: Request, id: string, store: CardStore, edge:
 async function taggedPage(key: Request, res: Response, card: Card, image: string, edge: Edge): Promise<Response> {
   const headers = new Headers(res.headers);
   headers.set('cache-control', 'public, max-age=3600, no-transform');
+  headers.set('x-robots-tag', ROBOTS_TAG);
   for (const h of ['content-length', 'etag', 'last-modified']) headers.delete(h);
   const out = new Response(tagged(await res.text(), card, image), { status: 200, headers });
   await edge.put(key, out.clone());

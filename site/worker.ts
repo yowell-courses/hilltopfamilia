@@ -4,6 +4,7 @@
  * read and written through tinier/d1.ts; what is read is kept at the edge (caches.default).
  */
 import { brakeKey } from '../tinier/brake.ts';
+import { ROBOTS_TAG } from '../tinier/cards.ts';
 import { D1Store } from '../tinier/d1.ts';
 import { handleDraft, type Ai } from './draft.ts';
 import { handleSite } from './site.ts';
@@ -28,19 +29,22 @@ declare global {
 
 export default {
   async fetch(req, env) {
+    const store = new D1Store(env.DB);
+    const key = brakeKey(env.BRAKE_KEY, 'wrangler.jsonc', '.dev.vars', 'npm run site:dev');
+    const now = Date.now();
     if (new URL(req.url).pathname === '/api/draft') {
       if (env.DRAFT_LIMIT && req.method === 'POST') {
         const { success } = await env.DRAFT_LIMIT.limit({ key: req.headers.get('cf-connecting-ip') ?? 'unknown' });
-        if (!success) return Response.json({ error: 'Too many requests. Please wait a minute and try again.' }, { status: 429 });
+        if (!success) return Response.json({ error: 'Too many requests. Please wait a minute and try again.' }, { status: 429, headers: { 'cache-control': 'no-store', 'x-robots-tag': ROBOTS_TAG } });
       }
-      return handleDraft(req, { ai: env.AI, geminiKey: env.GEMINI_API_KEY, model: env.DRAFT_MODEL });
+      return handleDraft(req, { ai: env.AI, geminiKey: env.GEMINI_API_KEY, model: env.DRAFT_MODEL, counter: store, brakeKey: key, now });
     }
     return handleSite(req, {
       assets: env.ASSETS,
-      store: new D1Store(env.DB),
-      key: brakeKey(env.BRAKE_KEY, 'wrangler.jsonc', '.dev.vars', 'npm run site:dev'),
+      store,
+      key,
       edge: caches.default,
-      now: Date.now(),
+      now,
     });
   },
 } satisfies ExportedHandler<Env>;

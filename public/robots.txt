@@ -1,3 +1,47 @@
+# Every page and asset carries X-Robots-Tag and <meta name="robots">:
+# noindex, nofollow, noarchive, nosnippet, noimageindex.
+
+# Link-preview fetchers for WhatsApp and social sharing: allowed to read shared resource cards, never internal tools.
+User-agent: WhatsApp
+User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: Twitterbot
+Allow: /
+Disallow: /studio/
+Disallow: /npmc/
+Disallow: /api/
+
+# AI training, LLM scrapers, and commercial SEO crawlers: disallowed everywhere.
+User-agent: GPTBot
+User-agent: ChatGPT-User
+User-agent: OAI-SearchBot
+User-agent: ClaudeBot
+User-agent: Claude-Web
+User-agent: anthropic-ai
+User-agent: CCBot
+User-agent: Google-Extended
+User-agent: Applebot-Extended
+User-agent: Bytespider
+User-agent: PerplexityBot
+User-agent: Perplexity-User
+User-agent: meta-externalagent
+User-agent: FacebookBot
+User-agent: Amazonbot
+User-agent: AhrefsBot
+User-agent: SemrushBot
+User-agent: MJ12bot
+User-agent: DotBot
+Disallow: /
+
+# General search crawlers (Posture A): internal and agent paths disallowed; public shells reachable only so crawlers
+# read X-Robots-Tag / meta noindex and keep the domain out of search indexes.
 User-agent: *
 Allow: /
-Sitemap: {{site}}sitemap.xml
+Disallow: /studio/
+Disallow: /npmc/
+Disallow: /api/
+Disallow: /llms.txt
+Disallow: /llms-full.txt
+Disallow: /llms/
+Disallow: /.well-known/
+Disallow: /examples/

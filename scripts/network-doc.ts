@@ -188,6 +188,7 @@ export function networkPage(): string {
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>What leaves your browser · Hilltop Familia</title>
 <meta name="description" content="Every request Hilltop Familia can make: when, what it carries, and what stops it." />
+<meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
 <link rel="icon" href="favicon.svg" type="image/svg+xml" />
 <style>
 ${STYLE}

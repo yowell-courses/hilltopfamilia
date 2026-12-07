@@ -11,7 +11,7 @@ import { apps, appOf } from '../src/kit/core/apps.ts';
 import { FONT, pageSvg } from '../src/kit/draw/draw.ts';
 import { CARD_H as DRAWN_H, CARD_W as DRAWN_W } from '../src/kit/draw/card.ts';
 import { CARD_PNG_MAX as CLIENT_PNG_MAX, CARD_TEXT, CARD_TITLE_MAX as CLIENT_TITLE_MAX, cardWords, withCardId } from '../src/kit/share/card.ts';
-import { CARD_H, CARD_PNG_MAX, CARD_TAGS, CARD_TEXT_MAX, CARD_TITLE_MAX, CARD_TTL, CARD_W, tagCount, type Edge } from '../tinier/cards.ts';
+import { CARD_H, CARD_PNG_MAX, CARD_TAGS, CARD_TEXT_MAX, CARD_TITLE_MAX, CARD_TTL, CARD_W, ROBOTS_TAG, tagCount, type Edge } from '../tinier/cards.ts';
 import { handleSite } from '../site/site.ts';
 import { handle } from '../tinier/tinier.ts';
 import { DAILY } from '../tinier/brake.ts';
@@ -239,7 +239,7 @@ test("the shortener's landing page with ?c= carries the card's tags the same way
   const { id } = (await made.json()) as { id: string };
   const res = await handle(new Request(`https://tinier.hilltopfamilia.org/${id}?c=${card}`), store, KEY, page, NOW);
   expect(res.status).toBe(200);
-  expect(res.headers.get('x-robots-tag')).toBe('noindex');
+  expect(res.headers.get('x-robots-tag')).toBe(ROBOTS_TAG);
   const text = await res.text();
   expect(content(text, 'og:title')).toBe('Trip &lt;notes&gt;');
   expect(content(text, 'og:description')).toBe('Day one.');
@@ -277,10 +277,12 @@ test("the site's Worker runs first only for the cards and a shared link's /c/<id
   // The cards are in the shortener's database: the same one, by its id.
   const id = (f: string) => /"database_id": "([^"]+)"/.exec(readFileSync(new URL(f, import.meta.url), 'utf8'))![1];
   expect(id('../wrangler.jsonc')).toBe(id('../tinier/wrangler.jsonc'));
-  // The site's robots.txt lets every fetcher in, so a network can read a card's page.
+  // The site's robots.txt allows WhatsApp/social preview fetchers to read a card's page while disallowing internal tools and AI scrapers.
   const robots = readFileSync(new URL('../public/robots.txt', import.meta.url), 'utf8');
+  for (const agent of ['WhatsApp', 'facebookexternalhit', 'Facebot', 'Twitterbot']) expect(robots).toMatch(new RegExp(`^User-agent: ${agent}$`, 'm'));
   expect(robots).toMatch(/^Allow: \/$/m);
-  expect(robots).not.toMatch(/^Disallow:/im);
+  expect(robots).toMatch(/^Disallow: \/studio\/$/m);
+  expect(robots).not.toMatch(/^Sitemap:/im);
 });
 
 test("what a document's card says: its title, then its first 200 characters of words (the title not twice), or the app's line; the link carries the id before the #", () => {

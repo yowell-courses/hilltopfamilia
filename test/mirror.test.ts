@@ -3,7 +3,7 @@
 // its installed app by its path; a build for the site, at its host's root, is as it was. Here on a build made of the real
 // shell, _headers and manifest, as the build makes them (vite.config.ts), and checked as a deploy checks it.
 import { test, expect, afterAll } from 'vitest';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apps } from '../src/kit/core/apps.ts';
@@ -27,7 +27,7 @@ async function build(env: Record<string, string>) {
   writeFileSync(join(dist, 'index.html'), readFileSync(join(root, 'index.html'), 'utf8').replaceAll('%VITE_SITE_URL%', host.site));
   for (const f of ['robots.txt', 'manifest.webmanifest', 'network.html', '_headers']) cpSync(join(root, 'public', f), join(dist, f));
   mkdirSync(join(dist, 'assets'));
-  writePages(dist, { site: host.site, apps: await listed(apps()), built: '2026-10-15T12:00:00Z' });
+  writePages(dist, { site: host.site, apps: await listed(apps()) });
   const hashes = [...new Set([...pageScripts(), ...inlineScripts(readFileSync(join(dist, 'index.html'), 'utf8'))].map(scriptHash))];
   writeFileSync(join(dist, '_headers'), fillHeaders(readFileSync(join(dist, '_headers'), 'utf8'), { scripts: hashes }));
   forHost(dist, host);
@@ -57,9 +57,9 @@ test('the mirror’s build: every page carries its path’s policy from _headers
   expect(pageMetaPolicy(read('embed/index.html'))).not.toBe(meta);
   // The installed app is the mirror's folder, not every page of aboard-io.github.io.
   expect(JSON.parse(read('manifest.webmanifest')).id).toBe('/tinylittleoffice/');
-  // The addresses the pages name are the mirror's.
+  // The addresses the pages name are the mirror's, with no sitemap.xml.
   expect(read('index.html')).toContain(`<link rel="canonical" href="${MIRROR}" />`);
-  expect(read('sitemap.xml')).toContain(`<loc>${MIRROR}outline/</loc>`);
+  expect(existsSync(join(dist, 'sitemap.xml'))).toBe(false);
   // What a deploy checks of the policy finds nothing wrong (the guides and the rest are not in this small build).
   expect(checkBuild(dist).filter((p) => /policy|<meta>/.test(p))).toEqual([]);
 });
