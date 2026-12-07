@@ -251,7 +251,7 @@ test('tinier: SITE may name the site and its mirror, comma-separated; the API an
   const both = 'https://tinylittleoffice.com, https://aboard-io.github.io/tinylittleoffice/';
   expect(sitesOf(both)).toEqual(['https://tinylittleoffice.com', 'https://aboard-io.github.io/tinylittleoffice']);
   // The production shortener's var names the site (tinier/wrangler.jsonc); the mirror is added when there is one.
-  expect(readFileSync(new URL('../tinier/wrangler.jsonc', import.meta.url), 'utf8')).toMatch(/"SITE": "https:\/\/hilltopfamilia\.org(,https:\/\/aboard-io\.github\.io\/tinylittleoffice)?"/);
+  expect(readFileSync(new URL('../tinier/wrangler.jsonc', import.meta.url), 'utf8')).toMatch(/"SITE": "https:\/\/hilltopfamilia\.org(,https:\/\/yowell-courses\.github\.io\/hilltopfamilia)?"/);
   const from = (origin: string | null) => {
     const r = post(LINK);
     if (origin) r.headers.set('origin', origin);

@@ -54,7 +54,7 @@ test.skipIf(!hasGithub)('a tag v* deploys: the checks and both Workers by npm ru
   expect(deploy.permissions).toEqual({ contents: 'read', 'id-token': 'write' });
   const runs = deploy.steps.map((s) => s.run ?? '');
   const at = (cmd: string) => runs.findIndex((r) => r.split('\n').some((l) => l.trim().startsWith(cmd)));
-  for (const cmd of ['npm ci', 'npx playwright install --with-deps chromium webkit', 'bash scripts/fonts-box.sh', 'npm run deploy', 'npm run verify-deploy -- https://tinylittleoffice.com/'])
+  for (const cmd of ['npm ci', 'npx playwright install --with-deps chromium webkit', 'bash scripts/fonts-box.sh', 'npm run deploy', 'npm run verify-deploy -- https://hilltopfamilia.org/'])
     expect(at(cmd), cmd).toBeGreaterThanOrEqual(0);
   expect(at('npm ci')).toBeLessThan(at('npm run deploy'));
   expect(at('npm run deploy')).toBeLessThan(at('npm run verify-deploy'));
@@ -87,7 +87,7 @@ test.skipIf(!hasGithub)('the mirror (docs/mirror.md): after a deploy that succee
   expect(w.on.workflow_run).toEqual({ workflows: ['Deploy'], types: ['completed'] });
   expect((yaml(read('.github/workflows/deploy.yml')) as { name: string }).name).toBe('Deploy');
   expect(w.permissions).toEqual({ contents: 'read' });
-  expect(w.env.MIRROR).toBe('https://aboard-io.github.io/tinylittleoffice/');
+  expect(w.env.MIRROR).toBe('https://yowell-courses.github.io/hilltopfamilia/');
   const job = w.jobs.mirror as Job & { if: string; environment: { name: string } };
   expect(job.if).toContain("github.event.workflow_run.conclusion == 'success'");
   expect(job.permissions).toEqual({ contents: 'read', pages: 'write', 'id-token': 'write' });
@@ -110,7 +110,7 @@ test.skipIf(!hasGithub)('the mirror (docs/mirror.md): after a deploy that succee
   expect(job.steps[at('actions/upload-pages-artifact@')].with).toEqual({ path: 'dist', 'include-hidden-files': true });
   // The mirror's settings are one npm script's.
   const scripts = JSON.parse(read('package.json')).scripts as Record<string, string>;
-  expect(scripts['build:mirror']).toBe('VITE_SITE_URL=https://aboard-io.github.io/tinylittleoffice/ VITE_CSP_META=1 VITE_CARDS=0 VITE_TINIER=https://tinier.tinylittleoffice.com/ npm run build');
+  expect(scripts['build:mirror']).toBe('VITE_SITE_URL=https://yowell-courses.github.io/hilltopfamilia/ VITE_CSP_META=1 VITE_CARDS=0 VITE_TINIER=https://tinier.hilltopfamilia.org/ npm run build');
 });
 
 test.skipIf(!hasGithub)('every action a workflow uses is pinned by its full commit hash, with its version beside it, never by a tag', () => {

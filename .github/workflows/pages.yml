@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  MIRROR: https://aboard-io.github.io/tinylittleoffice/
+  MIRROR: https://yowell-courses.github.io/hilltopfamilia/
 
 jobs:
   mirror:
@@ -56,7 +56,7 @@ jobs:
         run: |
           tag="$ASKED"
           [[ -z "$tag" && "$RAN" == v* ]] && tag="$RAN"
-          [[ -z "$tag" ]] && tag=$(curl -fsS https://tinylittleoffice.com/version.json | jq -r '.tag // empty')
+          [[ -z "$tag" ]] && tag=$(curl -fsS https://hilltopfamilia.org/version.json | jq -r '.tag // empty')
           [[ "$tag" == v* ]] || { echo "No tag v* to publish (asked '$ASKED', ran for '$RAN')." >&2; exit 1; }
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0

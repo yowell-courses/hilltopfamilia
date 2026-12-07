@@ -33,7 +33,8 @@ concurrency:
 env:
   TAG: ${{ inputs.tag || github.ref_name }}
   # The address the site is published at (the canonical link and the link-preview tags).
-  VITE_SITE_URL: https://tinylittleoffice.com/
+  VITE_SITE_URL: https://hilltopfamilia.org/
+  VITE_TINIER: https://tinier.hilltopfamilia.org/
 
 jobs:
   deploy:
@@ -78,7 +79,7 @@ jobs:
       - name: The live site is the build, file by file
         # A minute for the new files to reach every edge, then once more if any still differ.
         run: |
-          npm run verify-deploy -- https://tinylittleoffice.com/ || { sleep 60; npm run verify-deploy -- https://tinylittleoffice.com/; }
+          npm run verify-deploy -- https://hilltopfamilia.org/ || { sleep 60; npm run verify-deploy -- https://hilltopfamilia.org/; }
 
   release:
     needs: deploy
@@ -108,7 +109,7 @@ jobs:
       - name: The offline list, the worker and the policy
         run: node scripts/check-build.ts
       - name: This build is what the site serves
-        run: npm run verify-deploy -- https://tinylittleoffice.com/
+        run: npm run verify-deploy -- https://hilltopfamilia.org/
       - name: The archive (sorted, no times, no owners, so it is the same bytes too)
         run: tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -C dist -cf - . | gzip -n > "$ARCHIVE"
       - name: Attest the build
