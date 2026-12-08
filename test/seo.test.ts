@@ -62,6 +62,7 @@ test('the homepage is the Hilltop Familia landing page using /npmc/ brand standa
   expect(home).toContain('Reporter Studio');
   expect(home).toContain(`href="${SITE}npmc/"`);
   expect(home).toContain(`href="${SITE}studio/"`);
+  expect(home).toContain('href="https://github.com/yowell-courses/hilltopfamilia"');
   for (const hex of ['#2a4479', '#606e8a', '#b95b51', '#d5c6a7']) expect(home).toContain(hex);
 });
 

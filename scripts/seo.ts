@@ -366,7 +366,7 @@ ${LANDING_STYLE}
         <div>
           <p>Hilltop Familia is a product of Hilltop Views, the student newsroom of St.&nbsp;Edward’s University, Austin, Texas.</p>
           <p>Developed by Curt Yowell for the News Product Alliance certificate program in news product management.</p>
-          <p>© 2026 Hilltop Views</p>
+          <p>© 2026 Hilltop Views · <a href="https://github.com/yowell-courses/hilltopfamilia" target="_blank" rel="noopener">GitHub Repository</a></p>
         </div>
       </div>
     </footer>
