@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { ftlBare } from './scripts/ftl-plugin.ts';
 import { fillHeaders, headersFor, inlineScripts, scriptHash } from './scripts/headers.ts';
 import { forHost, hostOf } from './scripts/mirror.ts';
-import { listed, writePages } from './scripts/seo.ts';
+import { listed, landingPage, writePages } from './scripts/seo.ts';
 import { writeWorker } from './scripts/sw-manifest.ts';
 import { gitFacts, versionJson, versionOf } from './scripts/version.ts';
 import type { AppDef } from './src/kit/core/app.ts';
@@ -39,8 +39,8 @@ function afterBuild(host: ReturnType<typeof hostOf>): Plugin {
       const facts = gitFacts(import.meta.dirname);
       writePages(dist, { site: host.site, apps: await listed(apps()) });
       // The policy's script hashes: the apps' page scripts and the built pages' own inline scripts (the theme script in
-      // the shell, the same on every page), read as scripts/check-build.ts reads them (scripts/headers.ts).
-      const inline = inlineScripts(readFileSync(resolve(dist, 'index.html'), 'utf8'));
+      // the editor shell), read as scripts/check-build.ts reads them (scripts/headers.ts).
+      const inline = [...inlineScripts(readFileSync(resolve(dist, 'index.html'), 'utf8')), ...inlineScripts(readFileSync(resolve(dist, 'embed', 'index.html'), 'utf8'))];
       const hashes = [...new Set([...pageScripts(), ...inline].map(scriptHash))];
       writeFileSync(resolve(dist, '_headers'), fillHeaders(readFileSync(resolve(dist, '_headers'), 'utf8'), { scripts: hashes, tinier: host.tinier }));
       // A host other than Cloudflare's (the mirror: scripts/mirror.ts), before the worker's list is hashed from the pages.
@@ -122,49 +122,67 @@ const previewCache = (): Plugin => ({
   },
 });
 
-export default defineConfig(({ mode }) => ({
-  base: './',
-  server: {
-    // The dev box's own name, beside localhost; VITE_ALLOWED_HOSTS adds more (comma-separated).
-    allowedHosts: [
-      'pefdev.exe.xyz',
-      ...(loadEnv(mode, import.meta.dirname)
-        .VITE_ALLOWED_HOSTS?.split(',')
-        .filter(Boolean) ?? []),
-    ],
-    // The shortener on this machine (npm run tinier:dev), under the dev server's own address.
-    proxy: {
-      '/tinier/': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.slice('/tinier'.length) },
-      // The site's Worker on this machine (npm run site:dev): the preview cards (site/site.ts).
-      '/card': { target: 'http://127.0.0.1:8789' },
-    },
+const landingDev = (site: string): Plugin => ({
+  name: 'hilltopfamilia-landing-dev',
+  configureServer(server) {
+    server.middlewares.use((req, res, next) => {
+      const path = new URL(req.url ?? '/', 'http://x').pathname;
+      if (path === '/' || path === '/index.html') {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(landingPage(site));
+        return;
+      }
+      next();
+    });
   },
-  plugins: [ftlBare(), afterBuild(hostOf(loadEnv(mode, import.meta.dirname))), previewCache()],
-  build: {
-    target: 'es2022',
-    outDir: 'dist',
-    // One stylesheet beside the one app file (the editors' styles and the map's are in it).
-    cssCodeSplit: false,
-    // No preload helper: the only lazy files, the templates and the languages, need nothing the app file does not hold.
-    modulePreload: false,
-    // The app file is one file on purpose (its size is held by budgets.json, not by this warning).
-    chunkSizeWarningLimit: 4096,
-    // (The API for programs, /api.js, is a build of its own after this one: vite.api.config.ts.)
-    rollupOptions: {
-      input: { app: resolve(import.meta.dirname, 'index.html'), sw: resolve(import.meta.dirname, 'src/sw.ts') },
-      // A dynamic import of a module the app file holds anyway is not a split, and is meant: no warning for each.
-      checks: { ineffectiveDynamicImport: false },
-      output: {
-        // The worker at the site's root, under a name that never changes: its scope is the whole site, and a new build is a new sw.js.
-        entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js'),
-        chunkFileNames: (chunk) => `assets/${chunk.facadeModuleId ? fileOf(chunk.facadeModuleId) : chunk.name}-[hash].js`,
-        assetFileNames: (asset) => (asset.names.some((n) => n.endsWith('.css')) ? 'assets/app-[hash][extname]' : 'assets/[name]-[hash][extname]'),
-        // Every module fileOf puts in the app file is one group, so the bundler splits off only the templates, the languages and
-        // the map: the map's modules are left out of the group and become the chunk its dynamic import makes, named by
-        // fileOf (a group of their own would have the bundler's runtime helpers, shared by two groups, in a third file every
-        // page would fetch first).
-        codeSplitting: { groups: [{ name: 'app', test: (id: string) => fileOf(id) === 'app' }] },
+});
+
+export default defineConfig(({ mode }) => {
+  const host = hostOf(loadEnv(mode, import.meta.dirname));
+  return {
+    base: './',
+    server: {
+      // The dev box's own name, beside localhost; VITE_ALLOWED_HOSTS adds more (comma-separated).
+      allowedHosts: [
+        'pefdev.exe.xyz',
+        ...(loadEnv(mode, import.meta.dirname)
+          .VITE_ALLOWED_HOSTS?.split(',')
+          .filter(Boolean) ?? []),
+      ],
+      // The shortener on this machine (npm run tinier:dev), under the dev server's own address.
+      proxy: {
+        '/tinier/': { target: 'http://127.0.0.1:8787', rewrite: (p) => p.slice('/tinier'.length) },
+        // The site's Worker on this machine (npm run site:dev): the preview cards (site/site.ts).
+        '/card': { target: 'http://127.0.0.1:8789' },
       },
     },
-  },
-}));
+    plugins: [ftlBare(), landingDev(host.site), afterBuild(host), previewCache()],
+    build: {
+      target: 'es2022',
+      outDir: 'dist',
+      // One stylesheet beside the one app file (the editors' styles and the map's are in it).
+      cssCodeSplit: false,
+      // No preload helper: the only lazy files, the templates and the languages, need nothing the app file does not hold.
+      modulePreload: false,
+      // The app file is one file on purpose (its size is held by budgets.json, not by this warning).
+      chunkSizeWarningLimit: 4096,
+      // (The API for programs, /api.js, is a build of its own after this one: vite.api.config.ts.)
+      rollupOptions: {
+        input: { app: resolve(import.meta.dirname, 'index.html'), sw: resolve(import.meta.dirname, 'src/sw.ts') },
+        // A dynamic import of a module the app file holds anyway is not a split, and is meant: no warning for each.
+        checks: { ineffectiveDynamicImport: false },
+        output: {
+          // The worker at the site's root, under a name that never changes: its scope is the whole site, and a new build is a new sw.js.
+          entryFileNames: (chunk) => (chunk.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js'),
+          chunkFileNames: (chunk) => `assets/${chunk.facadeModuleId ? fileOf(chunk.facadeModuleId) : chunk.name}-[hash].js`,
+          assetFileNames: (asset) => (asset.names.some((n) => n.endsWith('.css')) ? 'assets/app-[hash][extname]' : 'assets/[name]-[hash][extname]'),
+          // Every module fileOf puts in the app file is one group, so the bundler splits off only the templates, the languages and
+          // the map: the map's modules are left out of the group and become the chunk its dynamic import makes, named by
+          // fileOf (a group of their own would have the bundler's runtime helpers, shared by two groups, in a third file every
+          // page would fetch first).
+          codeSplitting: { groups: [{ name: 'app', test: (id: string) => fileOf(id) === 'app' }] },
+        },
+      },
+    },
+  };
+});

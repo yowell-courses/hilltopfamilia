@@ -767,7 +767,7 @@ export class ToShell extends LitElement {
     const { payload, arrived } = parseHash(location.hash);
     if (this.embed) {
       const u = new URL(location.href);
-      u.pathname = siteDir();
+      u.pathname = `${siteDir()}${def.id}/`;
       u.hash = routeHash(def.id, payload, '', false, null, chosenLanguage());
       const main = this.sealed
         ? html`<div class="to-display-page" role="group" aria-label=${t('common-locked-document')}>${unsafeSVG(pageSvg(lockedCard(def)))}</div><button type="button" class="to-btn primary to-unlock-open" @click=${this.askPassword}>${icon(UI.unlock, 16)}<span>${t('common-unlock-ellipsis')}</span></button>`

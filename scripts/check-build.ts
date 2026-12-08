@@ -110,7 +110,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (!problems[0]?.startsWith('No build')) problems.push(...checkSeo(dist, await listed(apps())));
   for (const p of problems) console.error(`  ✗ ${p}`);
   if (problems.length) process.exit(1);
-  const inline = inlineScripts(readFileSync(resolve(dist, 'index.html'), 'utf8')).length;
+  const shellPage = existsSync(resolve(dist, 'embed', 'index.html')) ? resolve(dist, 'embed', 'index.html') : resolve(dist, 'index.html');
+  const inline = inlineScripts(readFileSync(shellPage, 'utf8')).length;
   console.log(
     `  ✓ the policy's script hashes (${pageScripts().length} page scripts, ${inline} inline in the pages) and version.json agree with the build; X-Robots-Tag, meta noindex, robots.txt and the pages' first text are complete`,
   );

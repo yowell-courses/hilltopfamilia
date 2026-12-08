@@ -81,8 +81,11 @@ export function fetchedAtOnce(html: string): string[] {
   return [...new Set(out)];
 }
 
-/** The pages of a build: the home page, each app's and the embed page (every index.html), but not public/studio or public/npmc, hand-made pages the build copies and Vite does not build. */
-export const pagesOf = (dist: string): string[] => filesIn(dist).filter((f) => /(^|\/)index\.html$/.test(f) && !f.startsWith('studio/') && !f.startsWith('npmc/'));
+/** The editor shell pages of a build: each app's page and the embed page (plus root index.html when it carries the app bundle, as in fixtures), excluding standalone pages (/, /studio, /npmc). */
+export const pagesOf = (dist: string): string[] =>
+  filesIn(dist).filter(
+    (f) => /(^|\/)index\.html$/.test(f) && !f.startsWith('studio/') && !f.startsWith('npmc/') && (f !== 'index.html' || readFileSync(join(dist, f), 'utf8').includes('assets/app-')),
+  );
 
 /**
  * The lazy imports in a chunk: the file each `import("./…")` names, and "?" for any other `import(` (a method of that

@@ -128,8 +128,8 @@ test('a build whose pages carry their policy (the mirror: scripts/mirror.ts): ev
 // The build in dist/ (after `npm run build`): the policy and version.json both name the hash of the theme script the
 // pages carry, read from the built home page; no page names a theme file, and assets/ holds none.
 const built = join(import.meta.dirname, '../dist');
-test.skipIf(!existsSync(join(built, 'version.json')))('the build in dist/: the theme script in the page, its hash in _headers and version.json', () => {
-  const inline = inlineScripts(readFileSync(join(built, 'index.html'), 'utf8'));
+test.skipIf(!existsSync(join(built, 'version.json')))('the build in dist/: the theme script in the editor shell pages, its hash in _headers and version.json', () => {
+  const inline = inlineScripts(readFileSync(join(built, 'write/index.html'), 'utf8'));
   expect(inline).toHaveLength(1);
   const want = scriptHash(inline[0]);
   for (const policy of readFileSync(join(built, '_headers'), 'utf8').matchAll(/script-src ([^;]*);/g)) expect(policy[1].split(/\s+/)).toContain(want);

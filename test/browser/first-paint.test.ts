@@ -12,10 +12,9 @@ import { mount, settled, until } from './helpers.ts';
 // Write's, which the Word Processor's page reads, is asked for before that page is drawn without it.
 import '../../src/apps/write/style.css';
 import { apps } from '../../src/kit/core/apps.ts';
-import { applySize, BASE } from '../../src/kit/ui/zoom.ts';
-import { appFirst, homeFirst, type Listed } from '../../scripts/first.ts';
+import { applySize } from '../../src/kit/ui/zoom.ts';
+import { appFirst, type Listed } from '../../scripts/first.ts';
 
-const SITE = 'https://office.example.org/';
 const listed = (): Promise<Listed[]> => Promise.all(apps().map(async (a) => ({ id: a.id, name: a.name, blurb: a.blurb, templates: (await a.templates()).map((t) => t.name) })));
 
 interface Box {
@@ -52,37 +51,6 @@ for (const [w, h] of [
   [390, 844],
   [1100, 800],
 ]) {
-  test(`${w} wide: the home page before the app is the home page the shell draws, the wordmark and each app's name within two pixels`, async () => {
-    await page.viewport(w, h);
-    const list = await listed();
-    await before(homeFirst(SITE, list));
-    // The size of everything is the normal one before the shell sets it (zoom.ts BASE).
-    expect(parseFloat(getComputedStyle(document.documentElement).fontSize)).toBeCloseTo(16 * BASE, 1);
-    const first = document.getElementById('to-first')!;
-    expect(hidden(first.querySelector('p')!), 'the line for agents').toBe(true);
-    expect(first.querySelector('p')!.textContent).toMatch(/^Agents: /);
-    const mark = words(first.querySelector('h1')!);
-    const names = [...first.querySelectorAll('li > a')].map((a) => [a.textContent!, words(a)] as const);
-    const header = boxOf(first.querySelector('h1')!.getBoundingClientRect());
-
-    applySize();
-    const shell = await mount('');
-    await settled();
-    const brand = words(shell.querySelector('.to-brand')!);
-    // The wordmark before the app is in the Serif's stand-in (fonts.css: no face of Plex before the first paint), at Plex's
-    // place and line; its glyphs, and so its width within a few percent, are Plex's once the shell draws it.
-    for (const k of ['x', 'y', 'h'] as const) near(mark[k], brand[k], `the wordmark's ${k}`);
-    expect(Math.abs(mark.w / brand.w - 1), 'the wordmark’s width').toBeLessThan(0.06);
-    const bar = boxOf(shell.querySelector('.to-header')!.getBoundingClientRect());
-    for (const k of ['x', 'y', 'w', 'h'] as const) near(header[k], bar[k], `the header's ${k}`);
-    const drawn = [...shell.querySelectorAll('.to-app-name')];
-    expect(names.map(([n]) => n)).toEqual(drawn.map((n) => n.textContent));
-    names.forEach(([name, box], i) => {
-      const to = words(drawn[i]);
-      for (const k of ['x', 'y', 'w', 'h'] as const) near(box[k], to[k], `${name}'s ${k}`);
-    });
-  });
-
   test(`${w} wide: the Word Processor's page before the app has its name where the title is and its line where the first words are`, async () => {
     await page.viewport(w, h);
     const write = (await listed()).find((a) => a.id === 'write')!;

@@ -1,17 +1,16 @@
-// Strict no-crawl and no-index posture for Hilltop Familia: no sitemap.xml, no schema.org JSON-LD, no /llms.txt
-// <link> beacon, Posture A robots.txt (WhatsApp/social preview fetchers allowed, AI/SEO crawlers and internal paths
-// disallowed), strict <meta name="robots"> on every HTML page, OpenGraph/Twitter card tags preserved for WhatsApp
-// previews, and static first-paint text in <header id="to-first">.
+// Strict no-crawl and no-index posture and Hilltop Familia homepage check: dist/index.html is the branded Hilltop
+// Familia landing page (linking to /npmc/ and /studio/), app pages carry their static first-paint text and OpenGraph
+// preview tags, and no sitemap.xml, JSON-LD, or /llms.txt <link> beacon is written.
 import { test, expect, beforeAll, afterAll } from 'vitest';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { apps } from '../src/kit/core/apps.ts';
 import { inlineScripts } from '../scripts/headers.ts';
-import { checkSeo, firstHeader, ldBlocks, listed, writePages, type Listed } from '../scripts/seo.ts';
+import { checkSeo, firstHeader, landingPage, ldBlocks, listed, writePages, type Listed } from '../scripts/seo.ts';
 import { CARD_TAGS, ROBOTS_TAG, tagCount } from '../tinier/cards.ts';
 
-const SITE = 'https://office.example.org/';
+const SITE = 'https://hilltopfamilia.org/';
 const root = join(import.meta.dirname, '..');
 let list: Listed[] = [];
 let dist = '';
@@ -35,17 +34,35 @@ beforeAll(async () => {
 });
 afterAll(() => rmSync(dist, { recursive: true, force: true }));
 
-test('the theme script is in every shell page, byte for byte the shell’s, and is no file of its own', () => {
+test('the theme script is in every editor shell page, while the homepage is a static landing page with no inline scripts', () => {
   build(SITE);
   const [theme, ...more] = inlineScripts(readFileSync(join(root, 'index.html'), 'utf8'));
   expect(more).toEqual([]);
   expect(theme).toContain("localStorage.getItem('to-theme')");
-  for (const p of ['index.html', ...apps().map((a) => `${a.id}/index.html`), 'embed/index.html']) {
+  expect(inlineScripts(read('index.html'))).toEqual([]);
+  for (const p of [...apps().map((a) => `${a.id}/index.html`), 'embed/index.html']) {
     expect(inlineScripts(read(p)), p).toEqual([theme]);
     expect(read(p), p).not.toMatch(/theme\.js|assets\/theme-/);
   }
   expect(existsSync(join(dist, 'theme.js'))).toBe(false);
   expect(readdirSync(join(dist, 'assets'))).toEqual([]);
+});
+
+test('the homepage is the Hilltop Familia landing page using /npmc/ brand standards, Welcome / Bienvenidos, and links to /npmc/ and /studio/', () => {
+  build(SITE);
+  const home = read('index.html');
+  expect(home).toBe(landingPage(SITE));
+  expect(home).not.toContain('<to-shell>');
+  expect(home).toContain('<p class="eyebrow">A Hilltop Views product</p>');
+  expect(home).toContain('<h1>Hilltop Familia</h1>');
+  expect(home).toContain('A Spanish-language campus and community news channel for the families of St. Edward’s University students.');
+  expect(home).toContain('<span>Welcome</span>');
+  expect(home).toContain('<span lang="es">Bienvenidos</span>');
+  expect(home).toContain('News Product Management Capstone');
+  expect(home).toContain('Reporter Studio');
+  expect(home).toContain(`href="${SITE}npmc/"`);
+  expect(home).toContain(`href="${SITE}studio/"`);
+  for (const hex of ['#2a4479', '#606e8a', '#b95b51', '#d5c6a7']) expect(home).toContain(hex);
 });
 
 test('no sitemap.xml is written, and robots.txt enforces Posture A: WhatsApp/social preview fetchers allowed, AI crawlers and internal paths disallowed', () => {
@@ -72,10 +89,8 @@ test('every HTML page carries strict meta noindex directives, zero JSON-LD block
   }
 });
 
-test('the static HTML says what the rendered page shows before scripts run', () => {
+test('each app’s static HTML says what the rendered page shows before scripts run', () => {
   build(SITE);
-  const home = firstHeader(read('index.html'));
-  for (const a of apps()) expect(home).toContain(`<a href="${a.id}/">${a.name}</a>`);
   const write = firstHeader(read('write/index.html'));
   expect(write).toContain('<h1>Word Processor</h1>');
   expect(write).toContain(`<p>${apps()[0].blurb}</p>`);
@@ -86,8 +101,7 @@ test('the static HTML says what the rendered page shows before scripts run', () 
   }
   expect(read('write/index.html')).toMatch(/<header id="to-first">/);
   expect(write).toMatch(/<\/p><ul class="sr-only"><li>/);
-  for (const first of [home, write]) expect(first.replaceAll(' class="sr-only"', ''), first).not.toMatch(/hidden|display:\s*none|class=|style=/);
-  expect(home.match(/class="sr-only"/g)).toHaveLength(1);
+  expect(write.replaceAll(' class="sr-only"', '')).not.toMatch(/hidden|display:\s*none|class=|style=/);
   expect(write.match(/class="sr-only"/g)).toHaveLength(1);
 });
 

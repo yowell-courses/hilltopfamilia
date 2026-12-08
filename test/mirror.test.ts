@@ -28,7 +28,9 @@ async function build(env: Record<string, string>) {
   for (const f of ['robots.txt', 'manifest.webmanifest', 'network.html', '_headers']) cpSync(join(root, 'public', f), join(dist, f));
   mkdirSync(join(dist, 'assets'));
   writePages(dist, { site: host.site, apps: await listed(apps()) });
-  const hashes = [...new Set([...pageScripts(), ...inlineScripts(readFileSync(join(dist, 'index.html'), 'utf8'))].map(scriptHash))];
+  const hashes = [
+    ...new Set([...pageScripts(), ...inlineScripts(readFileSync(join(dist, 'index.html'), 'utf8')), ...inlineScripts(readFileSync(join(dist, 'embed/index.html'), 'utf8'))].map(scriptHash)),
+  ];
   writeFileSync(join(dist, '_headers'), fillHeaders(readFileSync(join(dist, '_headers'), 'utf8'), { scripts: hashes }));
   forHost(dist, host);
   return { dist, hashes, read: (p: string) => readFileSync(join(dist, p), 'utf8') };
@@ -43,9 +45,10 @@ test('the mirror’s build: every page carries its path’s policy from _headers
   const meta = pageMetaPolicy(read('index.html'))!;
   expect(meta).toBe(home.replace(/; frame-ancestors 'none'$/, ''));
   for (const d of NOT_IN_META) expect(meta).not.toMatch(new RegExp(`(^|; )${d}\\b`));
-  // Before the theme script, the first script there is, so it governs every one.
+  // Before the theme script on editor pages, so it governs every script.
   const index = read('index.html');
-  expect(index.indexOf('http-equiv="Content-Security-Policy"')).toBeLessThan(index.indexOf('<script'));
+  const writePage = read('write/index.html');
+  expect(writePage.indexOf('http-equiv="Content-Security-Policy"')).toBeLessThan(writePage.indexOf('<script'));
   expect(index.indexOf('<meta charset="utf-8" />')).toBeLessThan(index.indexOf('http-equiv="Content-Security-Policy"'));
   // Every page, the app pages and the network page the site's, the embed page its own (which lets any page frame it there).
   expect(pages(dist)).toContain('embed/index.html');
