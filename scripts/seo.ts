@@ -326,7 +326,7 @@ ${LANDING_STYLE}
         <div class="wrap">
           <p class="eyebrow">A Hilltop Views product</p>
           <h1>Hilltop Familia</h1>
-          <p class="lead">A Spanish-language campus and community news channel for the families of St. Edward’s University students.</p>
+          <p class="lead">A Spanish-language campus and community news channel for the families of St.&nbsp;Edward’s University students.</p>
         </div>
       </section>
 
@@ -364,7 +364,7 @@ ${LANDING_STYLE}
       <div class="wrap">
         <img src="./logo.jpg" width="380" height="287" alt="Hilltop Views" />
         <div>
-          <p>Hilltop Familia is a product of Hilltop Views, the student newsroom of St. Edward’s University, Austin, Texas.</p>
+          <p>Hilltop Familia is a product of Hilltop Views, the student newsroom of St.&nbsp;Edward’s University, Austin, Texas.</p>
           <p>Developed by Curt Yowell for the News Product Alliance certificate program in news product management.</p>
           <p>© 2026 Hilltop Views</p>
         </div>

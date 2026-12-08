@@ -55,7 +55,7 @@ test('the homepage is the Hilltop Familia landing page using /npmc/ brand standa
   expect(home).not.toContain('<to-shell>');
   expect(home).toContain('<p class="eyebrow">A Hilltop Views product</p>');
   expect(home).toContain('<h1>Hilltop Familia</h1>');
-  expect(home).toContain('A Spanish-language campus and community news channel for the families of St. Edward’s University students.');
+  expect(home).toContain('A Spanish-language campus and community news channel for the families of St.&nbsp;Edward’s University students.');
   expect(home).toContain('<span>Welcome</span>');
   expect(home).toContain('<span lang="es">Bienvenidos</span>');
   expect(home).toContain('News Product Management Capstone');
